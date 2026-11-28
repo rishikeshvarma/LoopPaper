@@ -1,0 +1,11 @@
+# Build output
+app/target/
+dist/
+
+# Personal media and local tooling (never published)
+/*.mp4
+/*.mov
+/*.mkv
+/*.png
+/*.jpg
+.claude/

@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoopPaper: Lightweight Video Wallpaper for Windows</title>
+<meta name="description" content="LoopPaper plays a video behind your Windows desktop icons, fades it into a picture you choose, and loops, using almost no CPU, memory or battery. Free and open source, built in Rust.">
+<meta property="og:title" content="LoopPaper: video wallpaper for Windows">
+<meta property="og:description" content="A video wallpaper for your desktop and lock screen that barely touches your PC.">
+<meta property="og:image" content="preview.jpg">
+<link rel="icon" type="image/png" href="icon.png">
+<style>
+  :root {
+    --bg: #070a1f;
+    --bg-2: #0d1230;
+    --card: #121838;
+    --line: #232b55;
+    --text: #eef0fb;
+    --muted: #a3a9c9;
+    --accent: #e0244f;
+    --accent-2: #6d4bff;
+    --focus: #ffd166;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 10px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* Nav */
+  nav { position: sticky; top: 0; z-index: 10; backdrop-filter: blur(12px); background: rgba(7, 10, 31, .72); border-bottom: 1px solid rgba(35, 43, 85, .6); }
+  nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; text-decoration: none; }
+  .brand img { width: 30px; height: 30px; }
+  .links { display: flex; gap: 22px; font-size: 15px; }
+  .links a { color: var(--muted); text-decoration: none; }
+  .links a:hover { color: var(--text); }
+
+  /* Hero */
+  .hero { position: relative; overflow: hidden; padding: 72px 0 40px; }
+  .hero::before {
+    content: ""; position: absolute; inset: -40% -10% auto -10%; height: 900px; z-index: -1;
+    background:
+      radial-gradient(600px 380px at 20% 30%, rgba(109, 75, 255, .28), transparent 70%),
+      radial-gradient(520px 360px at 82% 20%, rgba(224, 36, 79, .22), transparent 70%);
+  }
+  .hero-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 56px; align-items: center; }
+  .eyebrow { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); font-size: 14px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; }
+  .eyebrow b { color: var(--text); font-weight: 600; }
+  h1 { font: 700 clamp(36px, 5vw, 56px)/1.08 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em; margin: 18px 0 16px; }
+  h1 em { font-style: normal; background: linear-gradient(90deg, #ff6b8b, #9b7bff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { color: var(--muted); font-size: 18px; max-width: 520px; margin: 0 0 28px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 22px; border-radius: 12px; font-weight: 600; text-decoration: none; transition: transform .15s ease, box-shadow .15s ease, background .15s ease; }
+  .btn-primary { background: linear-gradient(135deg, var(--accent), #b3194a); color: #fff; box-shadow: 0 10px 30px rgba(224, 36, 79, .35); }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 14px 36px rgba(224, 36, 79, .45); }
+  .btn-ghost { border: 1px solid var(--line); color: var(--text); background: rgba(18, 24, 56, .6); }
+  .btn-ghost:hover { background: var(--card); }
+  .btn small { font-weight: 400; opacity: .85; }
+  .fine { color: var(--muted); font-size: 13.5px; margin-top: 14px; }
+
+  /* Desktop mock */
+  .screen { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0, 0, 0, .55), 0 0 0 8px rgba(18, 24, 56, .7); aspect-ratio: 16 / 9; background: #05071a; }
+  .screen video, .screen img.poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .icons { position: absolute; top: 14px; left: 14px; display: grid; gap: 14px; }
+  .icon { width: 46px; display: grid; justify-items: center; gap: 4px; font-size: 9.5px; color: #fff; text-shadow: 0 1px 2px #000; }
+  .icon i { width: 30px; height: 26px; border-radius: 5px; background: linear-gradient(#ffd56b, #f2b33d); display: block; }
+  .icon i.bin { width: 24px; height: 28px; border-radius: 3px 3px 6px 6px; background: linear-gradient(#e8ecf7, #b9c1d9); }
+  .taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 9%; background: rgba(20, 22, 40, .78); backdrop-filter: blur(10px); display: flex; justify-content: center; align-items: center; gap: 8px; }
+  .taskbar span { width: 4.2%; aspect-ratio: 1; border-radius: 5px; background: rgba(255, 255, 255, .22); }
+  .taskbar span:first-child { background: linear-gradient(135deg, #4cc2ff, #2563eb); }
+
+  /* Stats */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 56px 0 8px; }
+  .stat { background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; }
+  .stat b { display: block; font: 700 28px/1.1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.01em; }
+  .stat span { color: var(--muted); font-size: 14px; }
+  .note { color: var(--muted); font-size: 13px; }
+
+  section { padding: 64px 0; scroll-margin-top: 64px; }
+  h2 { font: 700 clamp(26px, 3.2vw, 36px)/1.15 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.015em; margin: 0 0 10px; }
+  .sub { color: var(--muted); margin: 0 0 32px; max-width: 640px; }
+
+  /* Features */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+  .card h3 { margin: 12px 0 6px; font-size: 17px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  .glyph { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: rgba(109, 75, 255, .16); color: #b9a8ff; }
+  .glyph svg { width: 22px; height: 22px; }
+  kbd { font: 600 13px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; background: #1b2350; border: 1px solid #343e75; border-bottom-width: 2px; border-radius: 6px; padding: 3px 6px; color: var(--text); }
+
+  /* Steps */
+  .steps { counter-reset: step; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .step { position: relative; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 22px 22px 22px; }
+  .step::before { counter-increment: step; content: counter(step); display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent-2)); font-weight: 700; margin-bottom: 10px; }
+  .step h3 { margin: 0 0 6px; font-size: 17px; }
+  .step p { margin: 0; color: var(--muted); font-size: 15px; }
+  .callout { margin-top: 18px; display: flex; gap: 14px; align-items: flex-start; background: rgba(255, 209, 102, .07); border: 1px solid rgba(255, 209, 102, .3); border-radius: var(--radius); padding: 16px 18px; }
+  .callout svg { flex: none; width: 22px; height: 22px; color: var(--focus); margin-top: 2px; }
+  .callout p { margin: 0; color: #e8dfc4; font-size: 15px; }
+
+  /* FAQ */
+  details { background: var(--bg-2); border: 1px solid var(--line); border-radius: 12px; padding: 0 18px; margin-bottom: 10px; }
+  summary { cursor: pointer; padding: 16px 0; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; color: var(--muted); font-weight: 400; font-size: 20px; line-height: 1; }
+  details[open] summary::after { content: "–"; }
+  details p { margin: 0 0 16px; color: var(--muted); }
+
+  footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+
+  @media (max-width: 900px) {
+    .hero-grid { grid-template-columns: 1fr; gap: 40px; }
+    .grid, .steps { grid-template-columns: 1fr 1fr; }
+    .stats { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 600px) {
+    .wrap { padding: 0 16px; }
+    .links a:not(.gh) { display: none; }
+    .grid, .steps { grid-template-columns: 1fr; }
+    .hero { padding-top: 44px; }
+    .btn { width: 100%; justify-content: center; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .btn { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<nav aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="icon.png" alt="" width="30" height="30">LoopPaper</a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="#faq">FAQ</a>
+      <a class="gh" href="https://github.com/rishikeshvarma/LoopPaper">GitHub</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="eyebrow"><b>Free</b> · Open source · Windows 10 &amp; 11</span>
+      <h1>Video wallpaper that <em>barely touches</em> your PC.</h1>
+      <p class="lead">LoopPaper plays a video behind your desktop icons, fades it into a picture of your choice, and loops. Your graphics card does the work, so your CPU, memory and battery are left alone.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/rishikeshvarma/LoopPaper/releases/latest/download/LoopPaper.exe" download>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
+          Download for Windows <small>· 3.3 MB</small>
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/rishikeshvarma/LoopPaper">View source</a>
+      </div>
+      <p class="fine">64-bit Windows 10 or 11 · No admin rights needed · <a href="https://github.com/rishikeshvarma/LoopPaper/releases/latest">Release notes &amp; checksum</a></p>
+    </div>
+
+    <div class="screen" role="img" aria-label="A Windows desktop with a slowly moving aurora video behind the desktop icons">
+      <img class="poster" src="preview.jpg" alt="">
+      <video id="preview" src="preview.mp4" poster="preview.jpg" muted loop playsinline preload="metadata"></video>
+      <div class="icons" aria-hidden="true">
+        <div class="icon"><i class="bin"></i>Recycle Bin</div>
+        <div class="icon"><i></i>Photos</div>
+        <div class="icon"><i></i>Projects</div>
+      </div>
+      <div class="taskbar" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="stats">
+      <div class="stat"><b>~1.7%</b><span>of one CPU core while playing</span></div>
+      <div class="stat"><b>~6&nbsp;MB</b><span>memory in Task Manager</span></div>
+      <div class="stat"><b>0%</b><span>CPU while paused</span></div>
+      <div class="stat"><b>3.3&nbsp;MB</b><span>download, one file</span></div>
+    </div>
+    <p class="note">Measured on a 2560×1440 screen playing a 1080p loop on an AMD integrated GPU. Your numbers will vary with your video and hardware.</p>
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap">
+    <h2>Everything a wallpaper needs, nothing it doesn't</h2>
+    <p class="sub">Written in Rust on top of Windows' own media and composition engines. No browser engine or runtime is running in the background.</p>
+    <div class="grid">
+      <div class="card">
+        <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+        <h3>Behind your icons</h3>
+        <p>The video sits exactly where your wallpaper is. Icons, windows and the taskbar stay on top and work as usual.</p>
+      </div>
+      <div class="card">
+        <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></div>
+        <h3>Fade to a picture, then loop</h3>
+        <p>At the end of each loop the video fades into an image you pick, holds it, and fades back in, so there's never a jump.</p>
+      </div>
+      <div class="card">
+        <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+        <h3>Matching lock screen</h3>
+        <p>Your picture becomes the Windows lock screen. Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd>, or step away, for a full-screen video lock screen with a clock.</p>
+      </div>
+      <div class="card">
+        <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></div>
+        <h3>Use your own videos</h3>
+        <p>Add any MP4, MOV, MKV or WMV, or just drag it onto the window. 4K and 60 fps videos are shrunk to your screen size so they use less power.</p>
+      </div>
+      <div class="card">
+        <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 11v2M6 10v4"/></svg></div>
+        <h3>Battery smart</h3>
+        <p>Pauses by itself during full-screen games and films, while the PC is locked, when the screen turns off, and when Battery saver is on.</p>
+      </div>
+      <div class="card">
+        <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></div>
+        <h3>Leaves no mess</h3>
+        <p>Uninstall from Settings &rarr; Apps like any other app. Your previous wallpaper and lock screen picture are put back.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2>Install in a minute</h2>
+    <p class="sub">There's no installer to click through. The app sets itself up the first time you run it.</p>
+    <div class="steps">
+      <div class="step"><h3>Download</h3><p>Get <b>LoopPaper.exe</b> with the button above. It's a single 3.3 MB file.</p></div>
+      <div class="step"><h3>Run it</h3><p>Double-click the file. LoopPaper copies itself to your user folder and starts. You can delete the download afterwards.</p></div>
+      <div class="step"><h3>Make it yours</h3><p>Click the LoopPaper icon next to the clock to add your own videos and an end picture, or change any setting.</p></div>
+    </div>
+    <div class="callout" role="note">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+      <p><b>Seeing "Windows protected your PC"?</b> LoopPaper isn't code-signed yet, so Windows SmartScreen doesn't recognise it. Click <b>More info</b>, then <b>Run anyway</b>. The full source code is on GitHub if you'd like to check it, or build it yourself.</p>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <p class="sub">Short answers to what people ask most.</p>
+    <details>
+      <summary>Can the video play on the real Windows lock screen (Win+L)?</summary>
+      <p>No app can do that. Windows only allows a still picture on its own lock and sign-in screens, which run in a protected part of the system. LoopPaper sets that picture to match your wallpaper and gives you its own video lock screen with <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd>. Press any key there and you go straight to the normal Windows password screen.</p>
+    </details>
+    <details>
+      <summary>Does it start automatically?</summary>
+      <p>Yes. It starts when you sign in, showing your end picture first and then fading into the video. You can turn this off in the settings.</p>
+    </details>
+    <details>
+      <summary>Which video formats work?</summary>
+      <p>Anything Windows itself can play: MP4 (H.264) works everywhere, and MOV, MKV, WMV and AVI usually do too. HEVC, AV1 and VP9 need Microsoft's free codec extensions, and LoopPaper converts them to H.264 when you add them if Windows can read them.</p>
+    </details>
+    <details>
+      <summary>Will it slow down my games?</summary>
+      <p>When a game or film is full screen, LoopPaper pauses completely and uses no CPU until you come back to the desktop.</p>
+    </details>
+    <details>
+      <summary>How do I remove it?</summary>
+      <p>Go to Settings &rarr; Apps &rarr; Installed apps &rarr; LoopPaper &rarr; Uninstall, or click Uninstall in LoopPaper's settings. Your old wallpaper and lock screen picture come back.</p>
+    </details>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>LoopPaper · made with Rust · not affiliated with Microsoft</span>
+    <span><a href="https://github.com/rishikeshvarma/LoopPaper">Source</a> · <a href="https://github.com/rishikeshvarma/LoopPaper/releases">Releases</a> · <a href="https://github.com/rishikeshvarma/LoopPaper/issues">Report a problem</a></span>
+  </div>
+</footer>
+
+<script>
+  // Play the preview only for people who haven't asked for reduced motion.
+  (function () {
+    var v = document.getElementById('preview');
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!v || reduce) return;
+    v.play().catch(function () {});
+  })();
+</script>
+</body>
+</html>
