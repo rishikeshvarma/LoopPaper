@@ -181,6 +181,7 @@ impl App {
             }
         }
         self.add_tray();
+        self.ask_setup_once();
         self.try_attach();
         self.load_current();
         self.housekeeping_timer(true);
@@ -199,6 +200,28 @@ impl App {
             self.show_settings();
             self.add_videos(vec![video.clone()], image.clone());
         }
+    }
+
+    /// LoopPaper never changes Windows settings without telling the user first.
+    fn ask_setup_once(&mut self) {
+        if self.settings.setup_asked {
+            return;
+        }
+        let answer = system::message_box(
+            HWND::default(),
+            "LoopPaper will start automatically when you sign in. You can turn this off in its settings.\n\n\
+             Should LoopPaper also set your Windows lock screen picture and desktop background to match \
+             your video wallpaper?\n\n\
+             Your current pictures are saved first and put back if you uninstall LoopPaper.",
+            "Welcome to LoopPaper",
+            MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND | MB_TOPMOST,
+        );
+        let yes = answer == IDYES;
+        self.settings.sync_lock_screen = yes;
+        self.settings.sync_desktop_background = yes;
+        self.settings.setup_asked = true;
+        self.save();
+        logf!("Setup answered: match lock screen and background = {yes}");
     }
 
     // ------------------------------------------------------------ desktop attach

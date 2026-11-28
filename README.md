@@ -34,7 +34,20 @@ The graphics card does the decoding and Windows' own compositor shows the frames
 
 Download `LoopPaper.exe` and run it. It copies itself to `%LOCALAPPDATA%\LoopPaper`, adds itself to start-up and to *Installed apps*, and opens its settings. No admin rights are needed.
 
-The exe isn't code-signed yet, so Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway**. Each release lists the file's SHA-256 checksum.
+On first run it asks whether to match your Windows lock screen picture and desktop background. Nothing is changed unless you say yes.
+
+The exe isn't code-signed yet (see the [code signing policy](#code-signing-policy)), so Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway**. Each release lists the file's SHA-256 checksum.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+*(Application in progress. Until it's approved, releases are unsigned.)*
+
+- Releases are built only by [GitHub Actions](.github/workflows/release.yml) from the source in this repository, and each one is approved by hand before it's signed.
+- Committers and reviewers: [rishikeshvarma](https://github.com/rishikeshvarma)
+- Approvers: [rishikeshvarma](https://github.com/rishikeshvarma)
+
+**Privacy policy:** This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. LoopPaper makes no network connections at all.
 
 ## Build from source
 
@@ -42,8 +55,10 @@ Requirements: Windows 10/11, [Rust](https://rustup.rs) (MSVC toolchain) and the 
 
 ```powershell
 cd app
-.\tools\package.ps1          # builds release + packs assets\builtin into ..\dist\LoopPaper.exe
+.\tools\package.ps1          # builds a release exe with assets\builtin compiled in -> ..\dist\LoopPaper.exe
 ```
+
+Official releases come from the GitHub Actions workflow: push a tag like `v1.1.0` and it builds, signs (once SignPath is set up, see [SIGNING.md](SIGNING.md)) and publishes the release.
 
 Use your own built-in wallpaper with `.\tools\package.ps1 -Video my.mp4 -Image end.png -Name "My loop"`.
 
@@ -64,6 +79,10 @@ Command-line switches: `--show`, `--autostart`, `--uninstall`, `--add <video> [-
 | `app/src/overlay.rs` | The video lock screen. It shows the same decoder output, so it stays in sync; the clock redraws once per minute, and it hands over to `LockWorkStation`. |
 | `app/src/system.rs` | Lock screen picture (WinRT `LockScreen`), desktop background, start-up entry, install/uninstall, video snapshots, and GPU re-encoding of added videos (`MediaTranscoder`). |
 | `app/src/app.rs`, `app/src/ui.rs` | Tray icon, power, lock and display events, pause rules, and the Win32 settings window. |
-| `app/src/payload.rs` | The built-in wallpaper is appended to the exe and streamed to disk on first run, so it's never loaded into memory. |
+| `app/build.rs`, `app/src/payload.rs` | The built-in wallpaper is compiled into the exe's resources and streamed to disk on first run. The exe stays a normal, signable PE file. |
 
 The built-in "Aurora" loop and end card are generated (FFmpeg gradients and the app icon), so they're free to redistribute.
+
+## License
+
+[MIT](LICENSE)

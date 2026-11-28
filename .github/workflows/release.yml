@@ -1,0 +1,96 @@
+# Builds LoopPaper.exe from source on GitHub-hosted runners, signs it with SignPath
+# (once configured, see SIGNING.md) and publishes it as a GitHub release.
+#
+#   - Push a tag like v1.1.0       -> build, sign, publish release v1.1.0
+#   - Run manually (Actions tab)   -> build (and sign if configured), upload as a workflow artifact only
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # create the release
+  actions: read     # SignPath reads the build artifact and job details
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - name: Check version matches tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $tag = '${{ github.ref_name }}'.TrimStart('v')
+          $ver = (Select-String -Path app/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ($tag -ne $ver) { throw "Tag v$tag doesn't match Cargo.toml version $ver" }
+
+      - name: Build
+        working-directory: app
+        run: cargo build --release --locked
+
+      - name: Upload unsigned exe
+        id: upload-unsigned
+        uses: actions/upload-artifact@v7
+        with:
+          name: LoopPaper-unsigned
+          path: app/target/release/LoopPaper.exe
+          if-no-files-found: error
+
+      # Runs only after the SignPath settings below exist in the repository (see SIGNING.md).
+      - name: Sign with SignPath
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 86400   # gives the approver up to a day
+          output-artifact-directory: signed
+
+      - name: Pick the exe to publish
+        id: pick
+        shell: pwsh
+        run: |
+          $exe = if (Test-Path signed/LoopPaper.exe) { 'signed/LoopPaper.exe' } else { 'app/target/release/LoopPaper.exe' }
+          $signed = Test-Path signed/LoopPaper.exe
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item $exe out/LoopPaper.exe
+          $hash = (Get-FileHash out/LoopPaper.exe -Algorithm SHA256).Hash
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
+          "signed=$signed" >> $env:GITHUB_OUTPUT
+          "Publishing $exe (signed: $signed), SHA-256 $hash"
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $signedNote = if ('${{ steps.pick.outputs.signed }}' -eq 'True') {
+            'This build is code-signed (free code signing provided by SignPath.io, certificate by SignPath Foundation).'
+          } else {
+            "This build isn't code-signed yet. If Windows shows *Windows protected your PC*, click *More info* > *Run anyway*."
+          }
+          $notes = @"
+          **Download:** ``LoopPaper.exe`` below. Windows 10/11, 64-bit. Run it: it installs to your user folder, asks before changing your lock screen or background, and starts with Windows.
+
+          $signedNote
+
+          Built by GitHub Actions from commit ${{ github.sha }}.
+
+          SHA-256 of LoopPaper.exe: ``${{ steps.pick.outputs.sha256 }}``
+          "@
+          $notes = ($notes -split "`n" | ForEach-Object { $_.TrimStart() }) -join "`n"
+          gh release create '${{ github.ref_name }}' out/LoopPaper.exe --title "LoopPaper ${{ github.ref_name }}" --notes $notes --verify-tag

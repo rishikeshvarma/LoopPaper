@@ -164,7 +164,7 @@
         </a>
         <a class="btn btn-ghost" href="https://github.com/rishikeshvarma/LoopPaper">View source</a>
       </div>
-      <p class="fine">64-bit Windows 10 or 11 · No admin rights needed · <a href="https://github.com/rishikeshvarma/LoopPaper/releases/latest">Release notes &amp; checksum</a></p>
+      <p class="fine">64-bit Windows 10 or 11 · No admin rights needed · <a href="https://github.com/rishikeshvarma/LoopPaper/releases/latest">Release notes &amp; checksum</a> · <a href="#code-signing-policy">Code signing policy</a></p>
     </div>
 
     <div class="screen" role="img" aria-label="A Windows desktop with a slowly moving aurora video behind the desktop icons">
@@ -235,12 +235,12 @@
     <p class="sub">There's no installer to click through. The app sets itself up the first time you run it.</p>
     <div class="steps">
       <div class="step"><h3>Download</h3><p>Get <b>LoopPaper.exe</b> with the button above. It's a single 3.3 MB file.</p></div>
-      <div class="step"><h3>Run it</h3><p>Double-click the file. LoopPaper copies itself to your user folder and starts. You can delete the download afterwards.</p></div>
+      <div class="step"><h3>Run it</h3><p>Double-click the file. LoopPaper copies itself to your user folder, asks whether to match your lock screen and background, and starts. You can delete the download afterwards.</p></div>
       <div class="step"><h3>Make it yours</h3><p>Click the LoopPaper icon next to the clock to add your own videos and an end picture, or change any setting.</p></div>
     </div>
     <div class="callout" role="note">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
-      <p><b>Seeing "Windows protected your PC"?</b> LoopPaper isn't code-signed yet, so Windows SmartScreen doesn't recognise it. Click <b>More info</b>, then <b>Run anyway</b>. The full source code is on GitHub if you'd like to check it, or build it yourself.</p>
+      <p><b>Seeing "Windows protected your PC"?</b> LoopPaper isn't code-signed yet (see the <a href="#code-signing-policy">code signing policy</a>), so Windows SmartScreen doesn't recognise it. Click <b>More info</b>, then <b>Run anyway</b>. The full source code is on GitHub if you'd like to check it, or build it yourself.</p>
     </div>
   </div>
 </section>
@@ -272,10 +272,31 @@
   </div>
 </section>
 
+<section id="code-signing-policy">
+  <div class="wrap">
+    <h2>Code signing policy</h2>
+    <p class="sub">Free code signing provided by <a href="https://about.signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>. <em>(Application in progress. Until it's approved, releases are unsigned.)</em></p>
+    <div class="grid">
+      <div class="card">
+        <h3>How releases are built</h3>
+        <p>Every release is built by GitHub Actions from the public source code in this repository. Nothing is built or changed on a personal computer. Each release is approved by hand before it's signed.</p>
+      </div>
+      <div class="card">
+        <h3>Team</h3>
+        <p>Committers and reviewers: <a href="https://github.com/rishikeshvarma">rishikeshvarma</a><br>Approvers: <a href="https://github.com/rishikeshvarma">rishikeshvarma</a></p>
+      </div>
+      <div class="card">
+        <h3>Privacy</h3>
+        <p>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. LoopPaper makes no network connections at all.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
 <footer>
   <div class="wrap">
-    <span>LoopPaper · made with Rust · not affiliated with Microsoft</span>
-    <span><a href="https://github.com/rishikeshvarma/LoopPaper">Source</a> · <a href="https://github.com/rishikeshvarma/LoopPaper/releases">Releases</a> · <a href="https://github.com/rishikeshvarma/LoopPaper/issues">Report a problem</a></span>
+    <span>LoopPaper · MIT License · made with Rust · not affiliated with Microsoft</span>
+    <span><a href="https://github.com/rishikeshvarma/LoopPaper">Source</a> · <a href="https://github.com/rishikeshvarma/LoopPaper/releases">Releases</a> · <a href="#code-signing-policy">Code signing policy</a> · <a href="https://github.com/rishikeshvarma/LoopPaper/issues">Report a problem</a></span>
   </div>
 </footer>
 
