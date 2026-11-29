@@ -89,6 +89,15 @@ Submit. Certification usually takes **1–3 business days**. Then send the Store
 
 **Copyright:** © 2026 Kucharlapati Sri Rishikesh varma
 
+**Store logos** (optional but recommended, in [`app/store/logos`](app/store/logos); regenerate with `app\tools\make_store_logos.ps1`):
+
+| Partner Center field | File |
+|---|---|
+| 1:1 box art | `box-art-2160.png` (2160×2160) |
+| 2:3 poster art | `poster-1440x2160.png` (1440×2160) |
+| 1:1 app tile icon | `tile-icon-300.png` (300×300) |
+| 16:9 super hero art (only used if featured; no text) | `hero-3840x2160.png` (3840×2160) |
+
 **Screenshots (1920×1080):**
 1. `01-settings.png`: "Pick your videos and how they loop"
 2. `02-video-lock-screen.png`: "A video lock screen with a clock: press Ctrl+Alt+L"
