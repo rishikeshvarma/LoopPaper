@@ -1,6 +1,6 @@
-[package]
+﻿[package]
 name = "looppaper"
-version = "1.1.0"
+version = "1.2.0"
 edition = "2021"
 description = "Lightweight video wallpaper for the Windows desktop and lock screen"
 publish = false
@@ -16,6 +16,8 @@ windows-core = "0.58"
 version = "0.58"
 features = [
     "implement",
+    "ApplicationModel",
+    "ApplicationModel_Activation",
     "Foundation",
     "Foundation_Numerics",
     "Media",
@@ -40,6 +42,7 @@ features = [
     "Win32_Media_MediaFoundation",
     "Win32_Security",
     "Win32_Storage_FileSystem",
+    "Win32_Storage_Packaging_Appx",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
     "Win32_System_Shutdown",

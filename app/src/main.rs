@@ -15,6 +15,7 @@ mod engine;
 mod overlay;
 mod payload;
 mod settings;
+mod store;
 mod system;
 mod ui;
 mod util;
@@ -37,15 +38,19 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let has = |a: &str| args.iter().any(|x| x.eq_ignore_ascii_case(a));
     let dev = has("--dev");
-    let paths = Paths::new(dev);
-    util::init_log(&paths.log);
-    logf!("LoopPaper {} starting {:?}", env!("CARGO_PKG_VERSION"), args);
-
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
     }
+    let paths = Paths::new(dev);
+    util::init_log(&paths.log);
+    logf!(
+        "LoopPaper {} starting {:?}{}",
+        env!("CARGO_PKG_VERSION"),
+        args,
+        if paths.packaged { " (Microsoft Store package)" } else { "" }
+    );
 
-    if has("--uninstall") {
+    if has("--uninstall") && !paths.packaged {
         uninstall(&paths);
         return;
     }
@@ -60,7 +65,8 @@ fn main() {
 
     // First launch from Downloads etc.: copy into %LOCALAPPDATA%\LoopPaper and run from there,
     // so "start with Windows" keeps working even if the downloaded file is deleted.
-    if !dev && !has("--portable") {
+    // (The Store version is installed by Windows, so it never copies itself.)
+    if !dev && !paths.packaged && !has("--portable") {
         if let Ok(exe) = std::env::current_exe() {
             if !same_path(&exe, &paths.installed_exe) && install_and_relaunch(&paths, &exe) {
                 return;
@@ -110,10 +116,13 @@ fn main() {
         }
     }
 
+    // Store version: opening it from the Start menu shows the settings; starting at sign-in doesn't.
+    let store_show = paths.packaged && !store::launched_by_startup_task();
     let app_args = app::Args {
         first_run: has("--first-run"),
-        show: has("--show") || (dev && !has("--autostart")),
+        show: has("--show") || (dev && !has("--autostart")) || store_show,
         add,
+        portable: has("--portable"),
     };
     if let Err(e) = app::App::start(paths, &app_args) {
         logf!("Start failed: {e}");
@@ -187,9 +196,9 @@ fn selftest(paths: &Paths) {
             Err(e) => logf!("SELFTEST lock screen backup FAILED: {e}"),
         }
         let wp = system::get_wallpaper();
-        let style = util::reg_get_str(r"Control Panel\Desktop", "WallpaperStyle").unwrap_or_default();
-        let tile = util::reg_get_str(r"Control Panel\Desktop", "TileWallpaper").unwrap_or_default();
-        logf!("SELFTEST wallpaper is '{wp}' style {style} tile {tile}; re-apply: {:?}", system::set_wallpaper(&wp, &style, &tile));
+        let backup = system::backup_wallpaper(&dir2);
+        let pos: i32 = backup.style.trim_start_matches("pos:").parse().unwrap_or(system::POS_FILL);
+        logf!("SELFTEST wallpaper is '{wp}' position {pos}; re-apply: {:?}", system::set_wallpaper(&wp, pos));
         let video = paths_builtin_video();
         logf!("SELFTEST snapshot: {:?}", system::video_snapshot(&video, &dir2.join("snap.png")));
         match system::video_info(&video) {

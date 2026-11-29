@@ -36,18 +36,15 @@ Download `LoopPaper.exe` and run it. It copies itself to `%LOCALAPPDATA%\LoopPap
 
 On first run it asks whether to match your Windows lock screen picture and desktop background. Nothing is changed unless you say yes.
 
-The exe isn't code-signed yet (see the [code signing policy](#code-signing-policy)), so Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway**. Each release lists the file's SHA-256 checksum.
+The downloaded exe isn't code-signed, so Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway**. Each release lists the file's SHA-256 checksum.
 
-## Code signing policy
+**Microsoft Store:** a Store version is on its way. Microsoft signs it, so it installs without that warning and updates automatically. It runs the same code: when it detects it's running from its Store package it uses the Store's start-up task and data folder, and offers to bring over videos and settings from the downloaded version (see [STORE.md](STORE.md)).
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-*(Application in progress. Until it's approved, releases are unsigned.)*
+## Releases and privacy
 
-- Releases are built only by [GitHub Actions](.github/workflows/release.yml) from the source in this repository, and each one is approved by hand before it's signed.
-- Committers and reviewers: [rishikeshvarma](https://github.com/rishikeshvarma)
-- Approvers: [rishikeshvarma](https://github.com/rishikeshvarma)
-
-**Privacy policy:** This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. LoopPaper makes no network connections at all.
+- Releases are built only by [GitHub Actions](.github/workflows/release.yml) from the source in this repository.
+- Maintainer: [rishikeshvarma](https://github.com/rishikeshvarma)
+- **Privacy:** LoopPaper makes no network connections and collects nothing. See the [privacy policy](https://rishikeshvarma.github.io/LoopPaper/privacy.html).
 
 ## Build from source
 
@@ -58,7 +55,9 @@ cd app
 .\tools\package.ps1          # builds a release exe with assets\builtin compiled in -> ..\dist\LoopPaper.exe
 ```
 
-Official releases come from the GitHub Actions workflow: push a tag like `v1.1.0` and it builds, signs (once SignPath is set up, see [SIGNING.md](SIGNING.md)) and publishes the release.
+Official releases come from the GitHub Actions workflow: push a tag like `v1.2.0` and it builds and publishes the release, plus the Microsoft Store package as a workflow artifact.
+
+Build the Store package locally with `.\tools\msix.ps1` (add `-Register` to install it for testing with Developer Mode on).
 
 Use your own built-in wallpaper with `.\tools\package.ps1 -Video my.mp4 -Image end.png -Name "My loop"`.
 

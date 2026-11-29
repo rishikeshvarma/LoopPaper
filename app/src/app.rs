@@ -23,6 +23,7 @@ use crate::engine::{pause, Engine, EngineEvent, TIMER_HOLD, TIMER_OUTRO, WM_APP_
 use crate::logf;
 use crate::overlay::{self, Overlay, TIMER_OVERLAY_CLOCK, TIMER_OVERLAY_CLOSE, TIMER_OVERLAY_INPUT, WM_APP_OVERLAY_INPUT};
 use crate::settings::{Item, Settings};
+use crate::store;
 use crate::system;
 use crate::ui::{self, Ui};
 use crate::util::*;
@@ -79,6 +80,8 @@ pub struct Args {
     pub first_run: bool,
     pub show: bool,
     pub add: Option<(String, Option<String>)>,
+    /// Run in place without registering anything (no start-up entry).
+    pub portable: bool,
 }
 
 pub struct App {
@@ -181,19 +184,21 @@ impl App {
             }
         }
         self.add_tray();
+        let fresh = !self.settings.setup_asked;
+        if self.paths.packaged {
+            self.offer_move_from_download();
+        }
         self.ask_setup_once();
         self.try_attach();
         self.load_current();
         self.housekeeping_timer(true);
-        if !self.paths.dev {
-            if let Ok(exe) = std::env::current_exe() {
-                system::set_autostart(self.settings.start_with_windows, &exe);
-            }
+        if !args.portable {
+            self.apply_autostart(false);
         }
         if args.first_run || args.show {
             self.show_settings();
         }
-        if args.first_run {
+        if args.first_run || (self.paths.packaged && fresh) {
             self.notify("LoopPaper is running", "Your video wallpaper lives here in the tray. Click the icon for settings.");
         }
         if let Some((video, image)) = &args.add {
@@ -222,6 +227,134 @@ impl App {
         self.settings.setup_asked = true;
         self.save();
         logf!("Setup answered: match lock screen and background = {yes}");
+    }
+
+    /// Start with Windows: the Store version uses its startup task, the download uses the Run key.
+    fn apply_autostart(&mut self, user_asked: bool) {
+        if self.paths.dev {
+            return;
+        }
+        let on = self.settings.start_with_windows;
+        if !self.paths.packaged {
+            if let Ok(exe) = std::env::current_exe() {
+                system::set_autostart(on, &exe);
+            }
+            return;
+        }
+        run_bg(self.host, move || store::set_startup(on), move |app, r| {
+            let blocked = match r {
+                Ok(store::StartupResult::BlockedByUser) => Some("You turned off LoopPaper's start-up in Windows. To turn it back on, open Settings > Apps > Startup and switch LoopPaper on."),
+                Ok(store::StartupResult::BlockedByPolicy) => Some("Your organization's settings don't allow LoopPaper to start with Windows."),
+                Ok(_) => None,
+                Err(e) => {
+                    logf!("Startup task: {e}");
+                    None
+                }
+            };
+            if let (true, Some(msg)) = (on, blocked) {
+                app.settings.start_with_windows = false;
+                app.save();
+                app.refresh_ui();
+                if user_asked {
+                    let owner = ui_hwnd().unwrap_or_default();
+                    system::message_box(owner, msg, "LoopPaper", MB_OK | MB_ICONINFORMATION);
+                }
+            }
+        });
+    }
+
+    /// Store version: if the downloadable version is also installed, offer to bring its videos and
+    /// settings over and remove it (otherwise both would run). Its own uninstaller puts the user's
+    /// original pictures back, so this version then backs up the real originals.
+    fn offer_move_from_download(&mut self) {
+        if self.settings.move_asked {
+            return;
+        }
+        let Some(cmd) = system::download_version_uninstall_command() else { return };
+        let answer = system::message_box(
+            HWND::default(),
+            "The downloaded version of LoopPaper is also installed on this PC.\n\n\
+             Move your videos and settings to this Microsoft Store version and remove the old one? \
+             (Recommended: otherwise both versions would run.)",
+            "LoopPaper",
+            MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND,
+        );
+        self.settings.move_asked = true;
+        self.save();
+        if answer != IDYES {
+            return;
+        }
+
+        let old_dir = Paths::download_version_dir();
+        let old = Settings::load(&old_dir.join("settings.ini"));
+        let old_lib = old_dir.join("Library");
+        let new_lib = self.paths.library.clone();
+        let mut moved = 0;
+        for item in &old.items {
+            let Some(src_dir) = Path::new(&item.video).parent() else { continue };
+            if !src_dir.starts_with(&old_lib) || !Path::new(&item.video).exists() {
+                continue;
+            }
+            // The old built-in wallpaper becomes a normal library item next to the Store one.
+            let id = if item.builtin { format!("download-{}", item.id) } else { item.id.clone() };
+            let dest_dir = new_lib.join(&id);
+            if copy_dir(src_dir, &dest_dir).is_err() {
+                continue;
+            }
+            let remap = |p: &str| -> String {
+                if p.is_empty() {
+                    return String::new();
+                }
+                Path::new(p).file_name().map(|f| path_str(&dest_dir.join(f))).unwrap_or_default()
+            };
+            if self.settings.items.iter().any(|i| i.id == id) {
+                continue;
+            }
+            self.settings.items.push(Item {
+                id: id.clone(),
+                name: item.name.clone(),
+                video: remap(&item.video),
+                image: remap(&item.image),
+                snapshot: remap(&item.snapshot),
+                builtin: false,
+            });
+            if old.current == item.id {
+                self.settings.current = id;
+            }
+            moved += 1;
+        }
+        // Keep the old preferences (but not its backups: its uninstaller restores the originals).
+        let s = &mut self.settings;
+        s.fade_secs = old.fade_secs;
+        s.hold_secs = old.hold_secs;
+        s.idle_lock_minutes = old.idle_lock_minutes;
+        s.require_password = old.require_password;
+        s.start_with_windows = old.start_with_windows;
+        s.pause_fullscreen = old.pause_fullscreen;
+        s.pause_maximized = old.pause_maximized;
+        s.pause_on_battery = old.pause_on_battery;
+        s.pause_battery_saver = old.pause_battery_saver;
+        s.optimize_uploads = old.optimize_uploads;
+        if old.setup_asked {
+            s.setup_asked = true;
+            s.sync_lock_screen = old.sync_lock_screen;
+            s.sync_desktop_background = old.sync_desktop_background;
+        }
+        self.save();
+        logf!("Moved {moved} wallpaper(s) from the downloaded version");
+
+        // Run the old version's uninstaller (it asks to confirm) and wait for it.
+        let exe = cmd.trim().trim_start_matches('"').split('"').next().unwrap_or_default().to_string();
+        if let Ok(mut child) = std::process::Command::new(&exe).arg("--uninstall").spawn() {
+            let started = std::time::Instant::now();
+            while started.elapsed().as_secs() < 600 {
+                if let Ok(Some(_)) = child.try_wait() {
+                    break;
+                }
+                pump_messages();
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+        }
     }
 
     // ------------------------------------------------------------ desktop attach
@@ -477,7 +610,7 @@ impl App {
                 let lb = if backup_lock { Some(system::backup_lock_screen(&dir).unwrap_or_default()) } else { None };
                 let wb = if backup_desk { Some(system::backup_wallpaper(&dir)) } else { None };
                 let lr = if do_lock { system::set_lock_screen(&still).map_err(|e| e.to_string()) } else { Ok(()) };
-                let dr = if do_desk { system::set_wallpaper(&still, "10", "0").map_err(|e| e.to_string()) } else { Ok(()) };
+                let dr = if do_desk { system::set_wallpaper(&still, system::POS_FILL).map_err(|e| e.to_string()) } else { Ok(()) };
                 (lb, wb, lr, dr)
             },
             move |app, (lb, wb, lr, dr)| {
@@ -776,11 +909,7 @@ impl App {
                     ui::ID_SYNCLOCK => self.restore_lock_picture(),
                     ui::ID_SYNCDESK if on => self.sync_stills(),
                     ui::ID_SYNCDESK => self.restore_desktop_picture(),
-                    ui::ID_AUTOSTART if !self.paths.dev => {
-                        if let Ok(exe) = std::env::current_exe() {
-                            system::set_autostart(on, &exe);
-                        }
-                    }
+                    ui::ID_AUTOSTART => self.apply_autostart(true),
                     _ => self.apply_pause_rules(),
                 }
             }
@@ -789,6 +918,37 @@ impl App {
             ui::ID_UNINSTALL => {
                 if self.paths.dev {
                     system::message_box(owner, "Uninstall is not available in test mode.", "LoopPaper", MB_OK);
+                    return;
+                }
+                if self.paths.packaged {
+                    // Store apps are removed by Windows, which can't run LoopPaper's own clean-up,
+                    // so offer to put the original pictures back first.
+                    if self.settings.lock_backed_up || self.settings.wallpaper_backed_up {
+                        let r = system::message_box(
+                            owner,
+                            "Before you uninstall: put your previous desktop background and lock screen picture back?",
+                            "Uninstall LoopPaper",
+                            MB_YESNOCANCEL | MB_ICONQUESTION,
+                        );
+                        if r == IDCANCEL {
+                            return;
+                        }
+                        if r == IDYES {
+                            self.settings.sync_lock_screen = false;
+                            self.settings.sync_desktop_background = false;
+                            self.save();
+                            self.restore_lock_picture();
+                            self.restore_desktop_picture();
+                            self.refresh_ui();
+                        }
+                    }
+                    system::message_box(
+                        owner,
+                        "Windows Settings will open on Installed apps. Find LoopPaper in the list, click the ... button next to it and choose Uninstall.",
+                        "Uninstall LoopPaper",
+                        MB_OK | MB_ICONINFORMATION,
+                    );
+                    store::open_installed_apps();
                     return;
                 }
                 if let Ok(exe) = std::env::current_exe() {
@@ -1076,6 +1236,32 @@ const IMAGE_EXTS: &str = "*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff;*.webp";
 fn copy_str<const N: usize>(dst: &mut [u16; N], s: &str) {
     for (i, c) in s.encode_utf16().take(N - 1).enumerate() {
         dst[i] = c;
+    }
+}
+
+/// Copies a folder (files only, one level of sub-folders is enough for the library).
+fn copy_dir(src: &Path, dst: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dst)?;
+    for entry in std::fs::read_dir(src)? {
+        let entry = entry?;
+        let target = dst.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_dir(&entry.path(), &target)?;
+        } else if !target.exists() {
+            std::fs::copy(entry.path(), &target)?;
+        }
+    }
+    Ok(())
+}
+
+/// Keeps windows responsive while waiting on something (e.g. another process).
+fn pump_messages() {
+    unsafe {
+        let mut msg = MSG::default();
+        while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+            let _ = TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
     }
 }
 

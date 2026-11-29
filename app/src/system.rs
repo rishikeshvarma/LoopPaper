@@ -23,7 +23,10 @@ use crate::util::*;
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\LoopPaper";
-const DESKTOP_KEY: &str = r"Control Panel\Desktop";
+/// The downloadable version's uninstall command, if that version is installed.
+pub fn download_version_uninstall_command() -> Option<String> {
+    reg_get_str(UNINSTALL_KEY, "UninstallString").filter(|s| !s.is_empty())
+}
 
 pub fn com_init_mta() {
     unsafe {
@@ -105,21 +108,52 @@ pub fn get_wallpaper() -> String {
     from_wide(&buf)
 }
 
-pub fn set_wallpaper(path: &str, style: &str, tile: &str) -> Result<()> {
-    if !style.is_empty() {
-        reg_set_str(DESKTOP_KEY, "WallpaperStyle", style);
+/// Wallpaper positions (same numbers as DESKTOP_WALLPAPER_POSITION).
+pub const POS_FILL: i32 = 4;
+
+/// Sets the desktop background through the shell (works the same for the Store version,
+/// whose registry writes Windows would otherwise redirect).
+pub fn set_wallpaper(path: &str, position: i32) -> Result<()> {
+    if path.is_empty() {
+        // No picture (solid colour background).
+        let w = W::new("");
+        return unsafe {
+            SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, Some(w.p().0 as *mut _), SPIF_UPDATEINIFILE | SPIF_SENDWININICHANGE)
+        };
     }
-    if !tile.is_empty() {
-        reg_set_str(DESKTOP_KEY, "TileWallpaper", tile);
-    }
-    let w = W::new(path);
     unsafe {
-        SystemParametersInfoW(
-            SPI_SETDESKWALLPAPER,
-            0,
-            Some(w.p().0 as *mut _),
-            SPIF_UPDATEINIFILE | SPIF_SENDWININICHANGE,
-        )
+        let dw: IDesktopWallpaper = CoCreateInstance(&DesktopWallpaper, None, CLSCTX_ALL)?;
+        if position >= 0 {
+            dw.SetPosition(DESKTOP_WALLPAPER_POSITION(position))?;
+        }
+        dw.SetWallpaper(PCWSTR::null(), &HSTRING::from(path))?;
+    }
+    Ok(())
+}
+
+fn current_position() -> i32 {
+    unsafe {
+        CoCreateInstance::<_, IDesktopWallpaper>(&DesktopWallpaper, None, CLSCTX_ALL)
+            .and_then(|dw| dw.GetPosition())
+            .map(|p| p.0)
+            .unwrap_or(POS_FILL)
+    }
+}
+
+/// Position saved in a backup. Older versions saved the registry WallpaperStyle/TileWallpaper values.
+fn backup_position(s: &Settings) -> i32 {
+    if let Some(p) = s.original_wallpaper_style.strip_prefix("pos:") {
+        return p.parse().unwrap_or(POS_FILL);
+    }
+    if s.original_tile == "1" {
+        return 1; // tile
+    }
+    match s.original_wallpaper_style.as_str() {
+        "0" => 0,
+        "2" => 2,
+        "6" => 3,
+        "22" => 5,
+        _ => POS_FILL,
     }
 }
 
@@ -153,11 +187,7 @@ pub fn backup_wallpaper(dir: &Path) -> WallpaperBackup {
         }
     }
     logf!("Backed up desktop wallpaper: {current}");
-    WallpaperBackup {
-        file,
-        style: reg_get_str(DESKTOP_KEY, "WallpaperStyle").unwrap_or_default(),
-        tile: reg_get_str(DESKTOP_KEY, "TileWallpaper").unwrap_or_default(),
-    }
+    WallpaperBackup { file, style: format!("pos:{}", current_position()), tile: String::new() }
 }
 
 pub fn restore_wallpaper(s: &Settings) {
@@ -165,8 +195,10 @@ pub fn restore_wallpaper(s: &Settings) {
         return;
     }
     let mut file = s.original_wallpaper.clone();
-    if !file.is_empty() && Path::new(&file).exists() {
+    if !file.is_empty() && Path::new(&file).exists() && !crate::store::is_packaged() {
         // Keep a copy outside LoopPaper's folder: Windows needs the file to stay around.
+        // (The Store version can't write there: Windows would redirect it into the package.
+        // Windows keeps its own copy of the current wallpaper anyway.)
         if let Some(appdata) = std::env::var_os("APPDATA") {
             let themes = Path::new(&appdata).join(r"Microsoft\Windows\Themes");
             let _ = std::fs::create_dir_all(&themes);
@@ -177,7 +209,7 @@ pub fn restore_wallpaper(s: &Settings) {
             }
         }
     }
-    match set_wallpaper(&file, &s.original_wallpaper_style, &s.original_tile) {
+    match set_wallpaper(&file, backup_position(s)) {
         Ok(()) => logf!("Restored original desktop wallpaper"),
         Err(e) => logf!("Restoring wallpaper failed: {e}"),
     }

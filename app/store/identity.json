@@ -1,0 +1,6 @@
+{
+  "_comment": "Replace these with the values from Partner Center > your app > Product management > Product identity. The defaults below only work for local testing.",
+  "identityName": "LoopPaper.LocalTest",
+  "publisher": "CN=LoopPaper Local Test",
+  "publisherDisplayName": "LoopPaper"
+}

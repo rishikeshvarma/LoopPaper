@@ -72,6 +72,18 @@ jobs:
           "signed=$signed" >> $env:GITHUB_OUTPUT
           "Publishing $exe (signed: $signed), SHA-256 $hash"
 
+      # The Microsoft Store package (uploaded to Partner Center by hand; Microsoft signs it).
+      - name: Build Microsoft Store package
+        shell: pwsh
+        run: ./app/tools/msix.ps1
+
+      - name: Upload Microsoft Store package
+        uses: actions/upload-artifact@v7
+        with:
+          name: LoopPaper-Store-package
+          path: dist/*.msix
+          if-no-files-found: error
+
       - name: Publish GitHub release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh

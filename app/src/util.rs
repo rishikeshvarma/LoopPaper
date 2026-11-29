@@ -51,6 +51,8 @@ impl SendHwnd {
 
 pub struct Paths {
     pub dev: bool,
+    /// Running from the Microsoft Store package.
+    pub packaged: bool,
     pub data: PathBuf,
     pub library: PathBuf,
     pub backup: PathBuf,
@@ -61,12 +63,17 @@ pub struct Paths {
 
 impl Paths {
     pub fn new(dev: bool) -> Self {
-        let base = std::env::var_os("LOCALAPPDATA")
-            .map(PathBuf::from)
-            .unwrap_or_else(std::env::temp_dir);
-        let data = base.join(if dev { "LoopPaper-dev" } else { "LoopPaper" });
+        let packaged = !dev && crate::store::is_packaged();
+        let data = match packaged.then(crate::store::local_state_dir).flatten() {
+            Some(local_state) => local_state,
+            None => {
+                let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+                base.join(if dev { "LoopPaper-dev" } else { "LoopPaper" })
+            }
+        };
         Paths {
             dev,
+            packaged,
             library: data.join("Library"),
             backup: data.join("Backup"),
             settings: data.join("settings.ini"),
@@ -76,9 +83,17 @@ impl Paths {
         }
     }
 
+    /// Folder of the downloadable (non-Store) version, used to offer moving over from it.
+    pub fn download_version_dir() -> PathBuf {
+        std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_default().join("LoopPaper")
+    }
+
     pub fn window_class(&self) -> &'static str {
+        // The Store and downloadable versions get different names so they can't confuse each other.
         if self.dev {
             "LoopPaperHost-dev"
+        } else if self.packaged {
+            "LoopPaperStoreHost"
         } else {
             "LoopPaperHost"
         }
@@ -87,6 +102,8 @@ impl Paths {
     pub fn mutex_name(&self) -> &'static str {
         if self.dev {
             "Local\\LoopPaper-dev_Instance"
+        } else if self.packaged {
+            "Local\\LoopPaperStore_Instance"
         } else {
             "Local\\LoopPaper_Instance"
         }

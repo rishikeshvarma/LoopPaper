@@ -54,6 +54,8 @@ pub struct Settings {
     pub builtin_extracted: bool,
     /// The first-run question about changing the lock screen / desktop background was answered.
     pub setup_asked: bool,
+    /// Store version: already asked about moving over from the downloaded version.
+    pub move_asked: bool,
 
     // What Windows had before LoopPaper changed anything (restored on uninstall).
     pub wallpaper_backed_up: bool,
@@ -86,6 +88,7 @@ impl Default for Settings {
             optimize_uploads: true,
             builtin_extracted: false,
             setup_asked: false,
+            move_asked: false,
             wallpaper_backed_up: false,
             original_wallpaper: String::new(),
             original_wallpaper_style: String::new(),
@@ -153,6 +156,7 @@ impl Settings {
                 "optimize_uploads" => st.optimize_uploads = b(v),
                 "builtin_extracted" => st.builtin_extracted = b(v),
                 "setup_asked" => st.setup_asked = b(v),
+                "move_asked" => st.move_asked = b(v),
                 "wallpaper_backed_up" => st.wallpaper_backed_up = b(v),
                 "original_wallpaper" => st.original_wallpaper = v.into(),
                 "original_wallpaper_style" => st.original_wallpaper_style = v.into(),
@@ -199,6 +203,7 @@ impl Settings {
             ("optimize_uploads", s(self.optimize_uploads).into()),
             ("builtin_extracted", s(self.builtin_extracted).into()),
             ("setup_asked", s(self.setup_asked).into()),
+            ("move_asked", s(self.move_asked).into()),
             ("wallpaper_backed_up", s(self.wallpaper_backed_up).into()),
             ("original_wallpaper", self.original_wallpaper.clone()),
             ("original_wallpaper_style", self.original_wallpaper_style.clone()),
