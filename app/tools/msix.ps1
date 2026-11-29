@@ -33,8 +33,10 @@ $version = "$cargoVersion.0"   # the Store requires the 4th number to be 0
 
 if (-not (Test-Path "$root\store\Assets\Square44x44Logo.scale-100.png")) { & "$PSScriptRoot\make_tiles.ps1" | Out-Null }
 
-$layout = "$root\target\msix\layout"
+# One folder per version, so a test install (-Register runs from this folder) never blocks the next build.
+$layout = "$root\target\msix\layout-$version"
 Remove-Item $layout -Recurse -Force -ErrorAction SilentlyContinue
+if (Test-Path "$layout\LoopPaper.exe") { throw "$layout is in use (a test install of this version is running). Run -Unregister first." }
 New-Item -ItemType Directory -Force "$layout\Assets" | Out-Null
 Copy-Item "$root\target\release\LoopPaper.exe" $layout
 Copy-Item "$root\store\Assets\*.png" "$layout\Assets"
