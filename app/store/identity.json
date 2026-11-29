@@ -1,6 +1,6 @@
 {
-  "_comment": "Replace these with the values from Partner Center > your app > Product management > Product identity. The defaults below only work for local testing.",
-  "identityName": "LoopPaper.LocalTest",
-  "publisher": "CN=LoopPaper Local Test",
-  "publisherDisplayName": "LoopPaper"
+  "_comment": "From Partner Center > LoopPaper > Product management > Product identity. Store ID 9NGZT22ZS927, package family name Rishikesh9854.LoopPaper_1xyf08mya40qj.",
+  "identityName": "Rishikesh9854.LoopPaper",
+  "publisher": "CN=74B39F20-8CEA-4B6A-A8EF-76F6426DB5D2",
+  "publisherDisplayName": "Rishikesh9854"
 }

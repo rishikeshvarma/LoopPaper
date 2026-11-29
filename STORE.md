@@ -11,6 +11,10 @@ skips the self-install, and offers to bring over videos and settings from the do
 
 ## 2. Reserve the name and get the identity
 
+> **Done (29 Nov 2026):** name reserved, Store ID **9NGZT22ZS927**, identity saved in `app/store/identity.json`
+> (package family name `Rishikesh9854.LoopPaper_1xyf08mya40qj`). Once it's live, the listing will be at
+> https://apps.microsoft.com/detail/9NGZT22ZS927.
+
 1. In [Partner Center](https://partner.microsoft.com/dashboard/apps-and-games/overview) choose **Apps and games → New product → MSIX or PWA app**.
 2. Reserve the name **LoopPaper**. If it's taken, try *LoopPaper Video Wallpaper*.
 3. Open **Product management → Product identity** and copy the three values into [`app/store/identity.json`](app/store/identity.json):
