@@ -96,7 +96,9 @@ jobs:
             "This build isn't code-signed yet. If Windows shows *Windows protected your PC*, click *More info* > *Run anyway*."
           }
           $notes = @"
-          **Download:** ``LoopPaper.exe`` below. Windows 10/11, 64-bit. Run it: it installs to your user folder, asks before changing your lock screen or background, and starts with Windows.
+          **Recommended:** get LoopPaper from the [Microsoft Store](https://apps.microsoft.com/detail/9NGZT22ZS927). It's signed by Microsoft (no warning) and updates automatically.
+
+          **Direct download:** ``LoopPaper.exe`` below. Windows 10/11, 64-bit. Run it: it installs to your user folder, asks before changing your lock screen or background, and starts with Windows.
 
           $signedNote
 
