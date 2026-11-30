@@ -45,7 +45,12 @@ Either way, on first run it asks whether to match your Windows lock screen pictu
 
 - Releases are built only by [GitHub Actions](.github/workflows/release.yml) from the source in this repository.
 - Maintainer: [rishikeshvarma](https://github.com/rishikeshvarma)
-- **Privacy:** LoopPaper makes no network connections and collects nothing. See the [privacy policy](https://rishikeshvarma.github.io/LoopPaper/privacy.html).
+- **Privacy:** LoopPaper collects nothing. The Store version never goes online; the downloaded version only does if you turn on *Tell me about new versions* (off by default), which checks GitHub once a day and downloads verified updates. See the [privacy policy](https://rishikeshvarma.github.io/LoopPaper/privacy.html).
+
+## Updates
+
+- **Microsoft Store version:** the Store updates it automatically.
+- **Downloaded exe:** tick *Tell me about new versions* in the settings. When a new release is out, LoopPaper downloads it in the background, checks its SHA-256 against the release notes, and shows a notification. Click it (or **Update to x.y.z** in the settings or the tray menu) and it updates itself in a few seconds, keeping your videos and settings.
 
 ## Build from source
 

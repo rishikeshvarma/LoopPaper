@@ -31,6 +31,8 @@ pub const ID_PMAX: i32 = 118;
 pub const ID_PBATT: i32 = 119;
 pub const ID_PSAVER: i32 = 120;
 pub const ID_OPTIMIZE: i32 = 121;
+pub const ID_UPDATES: i32 = 122;
+pub const ID_INSTALL_UPDATE: i32 = 134;
 pub const ID_LOCKNOW: i32 = 130;
 pub const ID_PAUSE: i32 = 131;
 pub const ID_UNINSTALL: i32 = 132;
@@ -86,6 +88,7 @@ pub struct Ui {
     fonts: Vec<HFONT>,
     pub dpi: u32,
     pub dev: bool,
+    pub packaged: bool,
 }
 
 pub fn register_class(proc_: WNDPROC) {
@@ -129,11 +132,11 @@ fn font(name: &str, pt: i32, weight: i32, dpi: u32) -> HFONT {
 }
 
 impl Ui {
-    pub fn create(s: &Settings, paused: bool, dev: bool) -> Result<Ui> {
+    pub fn create(s: &Settings, paused: bool, dev: bool, packaged: bool) -> Result<Ui> {
         unsafe {
             let dpi = GetDpiForSystem().max(96);
             let sc = |v: i32| v * dpi as i32 / 96;
-            let mut rc = RECT { left: 0, top: 0, right: sc(780), bottom: sc(612) };
+            let mut rc = RECT { left: 0, top: 0, right: sc(780), bottom: sc(640) };
             let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
             let ex = WS_EX_CONTROLPARENT | WS_EX_ACCEPTFILES;
             let _ = AdjustWindowRectExForDpi(&mut rc, style, FALSE, ex, dpi);
@@ -158,7 +161,7 @@ impl Ui {
                 None,
             )?;
             DragAcceptFiles(hwnd, TRUE);
-            let mut ui = Ui { hwnd, ctl: HashMap::new(), fonts: Vec::new(), dpi: GetDpiForWindow(hwnd).max(96), dev };
+            let mut ui = Ui { hwnd, ctl: HashMap::new(), fonts: Vec::new(), dpi: GetDpiForWindow(hwnd).max(96), dev, packaged };
             ui.build();
             ui.refresh(s, paused);
             let _ = ShowWindow(hwnd, SW_SHOW);
@@ -245,12 +248,17 @@ impl Ui {
         self.add(w!("BUTTON"), "Pause when a window is maximized", chk, 0, x, 466, 348, 22, ID_PMAX, normal);
         self.add(w!("BUTTON"), "Pause on battery power", chk, 0, x, 490, 348, 22, ID_PBATT, normal);
         self.add(w!("BUTTON"), "Pause when battery saver is on", chk, 0, x, 514, 348, 22, ID_PSAVER, normal);
+        self.add(w!("BUTTON"), "Tell me about new versions (checks GitHub daily)", chk, 0, x, 538, 348, 22, ID_UPDATES, normal);
 
-        // Bottom row
-        self.add(w!("BUTTON"), "Show video lock screen  (Ctrl+Alt+L)", btn, 0, 24, 562, 250, 32, ID_LOCKNOW, normal);
-        self.add(w!("BUTTON"), "Pause wallpaper", btn, 0, 282, 562, 150, 32, ID_PAUSE, normal);
-        self.add(w!("BUTTON"), "Uninstall...", btn, 0, 544, 562, 104, 32, ID_UNINSTALL, normal);
-        self.add(w!("BUTTON"), "Close", btn | 1, 0, 656, 562, 100, 32, ID_CLOSE, normal);
+        // Bottom row ("Update to x.y.z" only shows when an update is downloaded and verified)
+        self.add(w!("BUTTON"), "Show video lock screen  (Ctrl+Alt+L)", btn, 0, 24, 590, 250, 32, ID_LOCKNOW, normal);
+        self.add(w!("BUTTON"), "Pause wallpaper", btn, 0, 282, 590, 150, 32, ID_PAUSE, normal);
+        self.add(w!("BUTTON"), "Update", btn, 0, 438, 590, 100, 32, ID_INSTALL_UPDATE, normal);
+        self.add(w!("BUTTON"), "Uninstall...", btn, 0, 544, 590, 104, 32, ID_UNINSTALL, normal);
+        self.add(w!("BUTTON"), "Close", btn | 1, 0, 656, 590, 100, 32, ID_CLOSE, normal);
+        unsafe {
+            let _ = ShowWindow(self.get(ID_INSTALL_UPDATE), SW_HIDE);
+        }
 
         unsafe {
             for (_, label) in IDLE_CHOICES {
@@ -382,7 +390,31 @@ impl Ui {
         self.check(ID_PMAX, s.pause_maximized);
         self.check(ID_PBATT, s.pause_on_battery);
         self.check(ID_PSAVER, s.pause_battery_saver);
+        if self.packaged {
+            // The Microsoft Store updates the Store version itself.
+            self.set_text(ID_UPDATES, "Updates come automatically from the Microsoft Store");
+            self.check(ID_UPDATES, true);
+            self.enable(ID_UPDATES, false);
+        } else {
+            self.check(ID_UPDATES, s.check_updates);
+        }
         self.set_paused(paused);
+    }
+
+    /// Shows "Update to x.y.z" when an update is downloaded and verified.
+    pub fn set_update(&self, version: Option<&str>) {
+        let b = self.get(ID_INSTALL_UPDATE);
+        unsafe {
+            match version {
+                Some(v) => {
+                    let _ = SetWindowTextW(b, &HSTRING::from(format!("Update to {v}")));
+                    let _ = ShowWindow(b, SW_SHOW);
+                }
+                None => {
+                    let _ = ShowWindow(b, SW_HIDE);
+                }
+            }
+        }
     }
 
     pub fn destroy(&mut self) {

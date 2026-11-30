@@ -37,12 +37,23 @@ pub const COPYDATA_ADD: usize = 0x4C50_4144;
 const TIMER_HOUSEKEEP: usize = 1;
 const TIMER_REATTACH: usize = 2;
 const TIMER_TRIM: usize = 3;
+const TIMER_UPDATE: usize = 4;
+const NIN_BALLOONUSERCLICK: u32 = WM_USER + 5;
 const HOTKEY_LOCK: i32 = 1;
 
 const MENU_OPEN: u32 = 1;
 const MENU_PAUSE: u32 = 2;
 const MENU_LOCK: u32 = 3;
 const MENU_EXIT: u32 = 4;
+const MENU_UPDATE: u32 = 5;
+
+/// What clicking the current tray notification does.
+#[derive(Clone)]
+enum BalloonAction {
+    Nothing,
+    InstallUpdate,
+    OpenPage(String),
+}
 
 pub type Job = Box<dyn FnOnce(&mut App) + Send>;
 
@@ -82,6 +93,8 @@ pub struct Args {
     pub add: Option<(String, Option<String>)>,
     /// Run in place without registering anything (no start-up entry).
     pub portable: bool,
+    /// Just updated itself (started by the new version's installer).
+    pub updated: bool,
 }
 
 pub struct App {
@@ -104,6 +117,10 @@ pub struct App {
     pending_new: Option<(String, String)>,
     attach_tries: u32,
     power_regs: Vec<HPOWERNOTIFY>,
+    /// A newer version, downloaded and verified: (version, path of the new exe).
+    staged_update: Option<(String, PathBuf)>,
+    update_checking: bool,
+    balloon: BalloonAction,
 }
 
 pub fn ui_hwnd() -> Option<HWND> {
@@ -164,6 +181,9 @@ impl App {
                 pending_new: None,
                 attach_tries: 0,
                 power_regs: Vec::new(),
+                staged_update: None,
+                update_checking: false,
+                balloon: BalloonAction::Nothing,
             });
             APP = Box::into_raw(app);
         }
@@ -204,6 +224,115 @@ impl App {
         if let Some((video, image)) = &args.add {
             self.show_settings();
             self.add_videos(vec![video.clone()], image.clone());
+        }
+        if args.updated {
+            self.notify("LoopPaper was updated", &format!("You're now on version {}.", env!("CARGO_PKG_VERSION")));
+        }
+        // First update check a minute after start-up (if the user turned it on).
+        self.schedule_update_check(60_000);
+    }
+
+    // ------------------------------------------------------------ updates (downloaded version only)
+
+    fn updates_enabled(&self) -> bool {
+        self.settings.check_updates && !self.paths.packaged
+    }
+
+    /// Checks at most about once a day: waits `min_delay_ms`, or longer if the last check was recent.
+    fn schedule_update_check(&self, min_delay_ms: u64) {
+        unsafe {
+            let _ = KillTimer(self.host, TIMER_UPDATE);
+        }
+        if !self.updates_enabled() {
+            return;
+        }
+        let now = unix_now();
+        let day = 24 * 3600;
+        let since = now.saturating_sub(self.settings.last_update_check);
+        let wait_ms = if since >= day { min_delay_ms } else { ((day - since) * 1000).max(min_delay_ms) };
+        unsafe {
+            // Generous tolerance: Windows can fold this wake-up into others.
+            SetCoalescableTimer(self.host, TIMER_UPDATE, wait_ms.min(0x7FFF_FFFF) as u32, None, 60_000);
+        }
+    }
+
+    fn check_for_updates(&mut self) {
+        unsafe {
+            let _ = KillTimer(self.host, TIMER_UPDATE);
+        }
+        if !self.updates_enabled() || self.update_checking {
+            return;
+        }
+        self.update_checking = true;
+        let dir = self.paths.data.join("Update");
+        run_bg(
+            self.host,
+            move || -> std::result::Result<Option<(crate::update::Release, Option<PathBuf>, String)>, String> {
+                let rel = crate::update::fetch_latest()?;
+                if rel.version <= crate::update::current_version() {
+                    return Ok(None);
+                }
+                let (path, why_not) = match crate::update::download_verified(&rel, &dir) {
+                    Ok(p) => (Some(p), String::new()),
+                    Err(e) => (None, e),
+                };
+                Ok(Some((rel, path, why_not)))
+            },
+            |app, r| {
+                app.update_checking = false;
+                app.settings.last_update_check = unix_now();
+                match r {
+                    Ok(None) => logf!("Update check: up to date ({})", crate::update::fmt(crate::update::current_version())),
+                    Ok(Some((rel, path, why_not))) => {
+                        let v = crate::update::fmt(rel.version);
+                        let first_time = app.settings.update_notified != v;
+                        app.settings.update_notified = v.clone();
+                        match path {
+                            Some(p) => {
+                                logf!("Update {v} downloaded and verified: {}", p.display());
+                                app.staged_update = Some((v.clone(), p));
+                                if let Some(ui) = &app.ui {
+                                    ui.set_update(Some(&v));
+                                }
+                                if first_time {
+                                    app.notify_with(
+                                        &format!("LoopPaper {v} is ready"),
+                                        "Click here to update. It takes a few seconds and keeps your videos and settings.",
+                                        BalloonAction::InstallUpdate,
+                                    );
+                                }
+                            }
+                            None => {
+                                logf!("Update {v} found but not downloaded: {why_not}");
+                                if first_time {
+                                    app.notify_with(
+                                        &format!("LoopPaper {v} is available"),
+                                        "Click here to open the download page.",
+                                        BalloonAction::OpenPage(rel.page),
+                                    );
+                                }
+                            }
+                        }
+                    }
+                    Err(e) => logf!("Update check failed: {e}"),
+                }
+                app.save();
+                app.schedule_update_check(60_000);
+            },
+        );
+    }
+
+    /// Runs the downloaded new version; its installer closes this copy, replaces it and restarts.
+    fn install_update(&mut self) {
+        let Some((v, path)) = self.staged_update.clone() else { return };
+        if self.paths.dev {
+            logf!("Test mode: would install update {v} by running {} --update", path.display());
+            system::message_box(ui_hwnd().unwrap_or_default(), &format!("Test mode: would now install {v}."), "LoopPaper", MB_OK);
+            return;
+        }
+        logf!("Installing update {v}");
+        if std::process::Command::new(&path).arg("--update").spawn().is_err() {
+            self.notify("LoopPaper", "Couldn't start the update. Please download it from the LoopPaper website.");
         }
     }
 
@@ -805,8 +934,11 @@ impl App {
             }
             return;
         }
-        match Ui::create(&self.settings, self.engine.pause_mask() & pause::USER != 0, self.paths.dev) {
-            Ok(ui) => self.ui = Some(ui),
+        match Ui::create(&self.settings, self.engine.pause_mask() & pause::USER != 0, self.paths.dev, self.paths.packaged) {
+            Ok(ui) => {
+                ui.set_update(self.staged_update.as_ref().map(|(v, _)| v.as_str()));
+                self.ui = Some(ui);
+            }
             Err(e) => logf!("Settings window failed: {e}"),
         }
     }
@@ -913,6 +1045,18 @@ impl App {
                     _ => self.apply_pause_rules(),
                 }
             }
+            ui::ID_UPDATES if !self.paths.packaged => {
+                self.settings.check_updates = ui.checked(id);
+                self.save();
+                if self.settings.check_updates {
+                    // Check right away the first time it's switched on.
+                    self.settings.last_update_check = 0;
+                    self.schedule_update_check(2_000);
+                } else {
+                    self.schedule_update_check(0); // cancels the timer
+                }
+            }
+            ui::ID_INSTALL_UPDATE => self.install_update(),
             ui::ID_LOCKNOW => self.show_lock_overlay(),
             ui::ID_PAUSE => self.toggle_user_pause(),
             ui::ID_UNINSTALL => {
@@ -1024,7 +1168,12 @@ impl App {
         }
     }
 
-    pub fn notify(&self, title: &str, text: &str) {
+    pub fn notify(&mut self, title: &str, text: &str) {
+        self.notify_with(title, text, BalloonAction::Nothing);
+    }
+
+    fn notify_with(&mut self, title: &str, text: &str, on_click: BalloonAction) {
+        self.balloon = on_click;
         let mut nid = self.tray_data();
         nid.uFlags |= NIF_INFO;
         copy_str(&mut nid.szInfoTitle, title);
@@ -1048,6 +1197,10 @@ impl App {
             );
             let lock_text = if self.hotkey_ok { "Show video lock screen\tCtrl+Alt+L" } else { "Show video lock screen" };
             let _ = AppendMenuW(menu, MF_STRING, MENU_LOCK as usize, &HSTRING::from(lock_text));
+            if let Some((v, _)) = &self.staged_update {
+                let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
+                let _ = AppendMenuW(menu, MF_STRING, MENU_UPDATE as usize, &HSTRING::from(format!("Update to {v}")));
+            }
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
             let _ = AppendMenuW(menu, MF_STRING, MENU_EXIT as usize, w!("Exit"));
             let _ = SetMenuDefaultItem(menu, MENU_OPEN, 0);
@@ -1061,6 +1214,7 @@ impl App {
                 MENU_OPEN => self.show_settings(),
                 MENU_PAUSE => self.toggle_user_pause(),
                 MENU_LOCK => self.show_lock_overlay(),
+                MENU_UPDATE => self.install_update(),
                 MENU_EXIT => self.quit(),
                 _ => {}
             }
@@ -1111,6 +1265,14 @@ impl App {
                 }
                 self.trim_memory();
             }
+            TIMER_UPDATE => {
+                let day = 24 * 3600;
+                if unix_now().saturating_sub(self.settings.last_update_check) >= day - 600 {
+                    self.check_for_updates();
+                } else {
+                    self.schedule_update_check(60_000);
+                }
+            }
             TIMER_OVERLAY_INPUT => {
                 if self.overlay.check_input() {
                     self.overlay.dismiss(&mut self.engine);
@@ -1141,6 +1303,13 @@ unsafe extern "system" fn host_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
         WM_APP_TRAY => match lp.0 as u32 {
             WM_LBUTTONUP => a.show_settings(),
             WM_RBUTTONUP | WM_CONTEXTMENU => a.tray_menu(),
+            NIN_BALLOONUSERCLICK => match std::mem::replace(&mut a.balloon, BalloonAction::Nothing) {
+                BalloonAction::InstallUpdate => a.install_update(),
+                BalloonAction::OpenPage(url) => {
+                    let _ = std::process::Command::new("explorer.exe").arg(url).spawn();
+                }
+                BalloonAction::Nothing => a.show_settings(),
+            },
             _ => {}
         },
         WM_APP_SHOW => a.show_settings(),
@@ -1263,6 +1432,10 @@ fn pump_messages() {
             DispatchMessageW(&msg);
         }
     }
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
 fn unique_id() -> String {

@@ -18,6 +18,7 @@ mod settings;
 mod store;
 mod system;
 mod ui;
+mod update;
 mod util;
 
 use std::path::Path;
@@ -68,7 +69,9 @@ fn main() {
     // (The Store version is installed by Windows, so it never copies itself.)
     if !dev && !paths.packaged && !has("--portable") {
         if let Ok(exe) = std::env::current_exe() {
-            if !same_path(&exe, &paths.installed_exe) && install_and_relaunch(&paths, &exe) {
+            // "--update": started by the previous version's updater, so say "updated" afterwards.
+            let next = if has("--update") { "--updated" } else { "--first-run" };
+            if !same_path(&exe, &paths.installed_exe) && install_and_relaunch(&paths, &exe, next) {
                 return;
             }
         }
@@ -123,6 +126,7 @@ fn main() {
         show: has("--show") || (dev && !has("--autostart")) || store_show,
         add,
         portable: has("--portable"),
+        updated: has("--updated"),
     };
     if let Err(e) = app::App::start(paths, &app_args) {
         logf!("Start failed: {e}");
@@ -163,7 +167,7 @@ fn stop_running(paths: &Paths) {
     }
 }
 
-fn install_and_relaunch(paths: &Paths, exe: &Path) -> bool {
+fn install_and_relaunch(paths: &Paths, exe: &Path, relaunch_arg: &str) -> bool {
     let _ = std::fs::create_dir_all(&paths.data);
     stop_running(paths);
     let mut copied = false;
@@ -180,7 +184,7 @@ fn install_and_relaunch(paths: &Paths, exe: &Path) -> bool {
     }
     system::register_install(&paths.installed_exe, &paths.data);
     logf!("Installed to {}", paths.installed_exe.display());
-    std::process::Command::new(&paths.installed_exe).arg("--first-run").spawn().is_ok()
+    std::process::Command::new(&paths.installed_exe).arg(relaunch_arg).spawn().is_ok()
 }
 
 /// Test mode only: checks the Windows integrations without changing anything visible

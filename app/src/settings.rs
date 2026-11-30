@@ -50,6 +50,12 @@ pub struct Settings {
     pub pause_battery_saver: bool,
     /// Re-encode uploaded videos to the screen size / 30 fps / no audio.
     pub optimize_uploads: bool,
+    /// Downloaded version only: check GitHub about once a day for a newer release. Off by default.
+    pub check_updates: bool,
+    /// Unix time of the last update check.
+    pub last_update_check: u64,
+    /// Newest version we already told the user about (so we notify once per version).
+    pub update_notified: String,
 
     pub builtin_extracted: bool,
     /// The first-run question about changing the lock screen / desktop background was answered.
@@ -86,6 +92,9 @@ impl Default for Settings {
             pause_on_battery: false,
             pause_battery_saver: true,
             optimize_uploads: true,
+            check_updates: false,
+            last_update_check: 0,
+            update_notified: String::new(),
             builtin_extracted: false,
             setup_asked: false,
             move_asked: false,
@@ -154,6 +163,9 @@ impl Settings {
                 "pause_on_battery" => st.pause_on_battery = b(v),
                 "pause_battery_saver" => st.pause_battery_saver = b(v),
                 "optimize_uploads" => st.optimize_uploads = b(v),
+                "check_updates" => st.check_updates = b(v),
+                "last_update_check" => st.last_update_check = v.parse().unwrap_or(0),
+                "update_notified" => st.update_notified = v.into(),
                 "builtin_extracted" => st.builtin_extracted = b(v),
                 "setup_asked" => st.setup_asked = b(v),
                 "move_asked" => st.move_asked = b(v),
@@ -201,6 +213,9 @@ impl Settings {
             ("pause_on_battery", s(self.pause_on_battery).into()),
             ("pause_battery_saver", s(self.pause_battery_saver).into()),
             ("optimize_uploads", s(self.optimize_uploads).into()),
+            ("check_updates", s(self.check_updates).into()),
+            ("last_update_check", self.last_update_check.to_string()),
+            ("update_notified", self.update_notified.clone()),
             ("builtin_extracted", s(self.builtin_extracted).into()),
             ("setup_asked", s(self.setup_asked).into()),
             ("move_asked", s(self.move_asked).into()),
