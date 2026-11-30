@@ -2,9 +2,12 @@
 
 <h1 align="center">LoopPaper</h1>
 
-<p align="center">A lightweight video wallpaper for the Windows desktop and lock screen, written in Rust.<br>
-<a href="https://rishikeshvarma.github.io/LoopPaper/">Website</a> ·
-<a href="https://github.com/rishikeshvarma/LoopPaper/releases/latest/download/LoopPaper.exe"><b>Download LoopPaper.exe</b></a> ·
+<p align="center">A lightweight video wallpaper for the Windows desktop and lock screen, written in Rust.</p>
+
+<p align="center"><a href="https://apps.microsoft.com/detail/9NGZT22ZS927?referrer=appbadge&mode=direct"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Download from the Microsoft Store"></a></p>
+
+<p align="center"><a href="https://rishikeshvarma.github.io/LoopPaper/">Website</a> ·
+<a href="https://github.com/rishikeshvarma/LoopPaper/releases/latest/download/LoopPaper.exe">Download LoopPaper.exe</a> ·
 <a href="https://github.com/rishikeshvarma/LoopPaper/releases">Releases</a></p>
 
 ---
@@ -32,13 +35,11 @@ The graphics card does the decoding and Windows' own compositor shows the frames
 
 ## Install
 
-Download `LoopPaper.exe` and run it. It copies itself to `%LOCALAPPDATA%\LoopPaper`, adds itself to start-up and to *Installed apps*, and opens its settings. No admin rights are needed.
+**Recommended: [get it from the Microsoft Store](https://apps.microsoft.com/detail/9NGZT22ZS927).** It's signed by Microsoft (no SmartScreen warning), updates automatically and uninstalls cleanly. If you had the downloaded version installed, it offers to bring over your videos and settings.
 
-On first run it asks whether to match your Windows lock screen picture and desktop background. Nothing is changed unless you say yes.
+**Or download the exe:** run `LoopPaper.exe` from the [latest release](https://github.com/rishikeshvarma/LoopPaper/releases/latest). It copies itself to `%LOCALAPPDATA%\LoopPaper`, adds itself to start-up and to *Installed apps*, and opens its settings. No admin rights are needed. The exe isn't code-signed, so Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway**. Each release lists the file's SHA-256 checksum.
 
-The downloaded exe isn't code-signed, so Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway**. Each release lists the file's SHA-256 checksum.
-
-**Microsoft Store:** a Store version is on its way. Microsoft signs it, so it installs without that warning and updates automatically. It runs the same code: when it detects it's running from its Store package it uses the Store's start-up task and data folder, and offers to bring over videos and settings from the downloaded version (see [STORE.md](STORE.md)).
+Either way, on first run it asks whether to match your Windows lock screen picture and desktop background. Nothing is changed unless you say yes.
 
 ## Releases and privacy
 

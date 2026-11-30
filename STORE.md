@@ -1,5 +1,10 @@
 # Publishing LoopPaper on the Microsoft Store
 
+> **Live since 30 Nov 2026:** https://apps.microsoft.com/detail/9NGZT22ZS927 (version 1.2.0.0, IARC-rated).
+> To ship an update: bump `version` in `app/Cargo.toml`, build with `app\tools\msix.ps1` (or take the
+> **LoopPaper-Store-package** artifact from a tagged release), then in Partner Center choose
+> **Update your product → Start update** and upload the new `.msix`.
+
 Microsoft signs Store packages, so the Store version installs **without the SmartScreen warning** and updates automatically.
 The app already supports it: when it runs from its Store package it uses the Store's start-up task and data folder,
 skips the self-install, and offers to bring over videos and settings from the downloaded version.

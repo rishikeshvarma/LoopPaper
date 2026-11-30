@@ -65,6 +65,13 @@
   .btn-ghost { border: 1px solid var(--line); color: var(--text); background: rgba(18, 24, 56, .6); }
   .btn-ghost:hover { background: var(--card); }
   .btn small { font-weight: 400; opacity: .85; }
+  .store-badge { display: inline-flex; border-radius: 10px; transition: transform .15s ease, box-shadow .15s ease; }
+  .store-badge img { display: block; height: 56px; width: auto; }
+  .store-badge:hover { transform: translateY(-1px); box-shadow: 0 10px 30px rgba(109, 75, 255, .35); }
+  .callout.info { background: rgba(109, 75, 255, .08); border-color: rgba(155, 123, 255, .35); }
+  .callout.info svg { color: #b9a8ff; }
+  .callout.info p { color: #d9d3f5; }
+  .callout a { color: inherit; }
   .fine { color: var(--muted); font-size: 13.5px; margin-top: 14px; }
 
   /* Desktop mock */
@@ -158,13 +165,15 @@
       <h1>Video wallpaper that <em>barely touches</em> your PC.</h1>
       <p class="lead">LoopPaper plays a video behind your desktop icons, fades it into a picture of your choice, and loops. Your graphics card does the work, so your CPU, memory and battery are left alone.</p>
       <div class="cta">
-        <a class="btn btn-primary" href="https://github.com/rishikeshvarma/LoopPaper/releases/latest/download/LoopPaper.exe" download>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
-          Download for Windows <small>· 3.3 MB</small>
+        <a class="store-badge" href="https://apps.microsoft.com/detail/9NGZT22ZS927?referrer=appbadge&amp;mode=direct">
+          <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Download from the Microsoft Store" height="56">
         </a>
-        <a class="btn btn-ghost" href="https://github.com/rishikeshvarma/LoopPaper">View source</a>
+        <a class="btn btn-ghost" href="https://github.com/rishikeshvarma/LoopPaper/releases/latest/download/LoopPaper.exe" download>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
+          Download .exe <small>· 3.3 MB</small>
+        </a>
       </div>
-      <p class="fine">64-bit Windows 10 or 11 · No admin rights needed · <a href="https://github.com/rishikeshvarma/LoopPaper/releases/latest">Release notes &amp; checksum</a> · <a href="privacy.html">Privacy</a></p>
+      <p class="fine">Free · Windows 10 or 11, 64-bit · The Store version is signed by Microsoft and updates itself · <a href="https://github.com/rishikeshvarma/LoopPaper">Source code</a> · <a href="privacy.html">Privacy</a></p>
     </div>
 
     <div class="screen" role="img" aria-label="A Windows desktop with a slowly moving aurora video behind the desktop icons">
@@ -232,15 +241,15 @@
 <section id="install">
   <div class="wrap">
     <h2>Install in a minute</h2>
-    <p class="sub">There's no installer to click through. The app sets itself up the first time you run it.</p>
+    <p class="sub">LoopPaper is on the Microsoft Store. It's signed by Microsoft, updates itself, and uninstalls cleanly.</p>
     <div class="steps">
-      <div class="step"><h3>Download</h3><p>Get <b>LoopPaper.exe</b> with the button above. It's a single 3.3 MB file.</p></div>
-      <div class="step"><h3>Run it</h3><p>Double-click the file. LoopPaper copies itself to your user folder, asks whether to match your lock screen and background, and starts. You can delete the download afterwards.</p></div>
+      <div class="step"><h3>Get it</h3><p>Click <b>Download from the Microsoft Store</b> above, then <b>Get</b> in the Store. It's free.</p></div>
+      <div class="step"><h3>Open it</h3><p>Open LoopPaper from the Start menu. It asks whether to match your lock screen and background, then starts, and from then on it starts with Windows.</p></div>
       <div class="step"><h3>Make it yours</h3><p>Click the LoopPaper icon next to the clock to add your own videos and an end picture, or change any setting.</p></div>
     </div>
-    <div class="callout" role="note">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
-      <p><b>Seeing "Windows protected your PC"?</b> The downloaded exe isn't code-signed, so Windows SmartScreen doesn't recognise it. Click <b>More info</b>, then <b>Run anyway</b>. The full source code is on GitHub if you'd like to check it. The upcoming Microsoft Store version installs without this warning.</p>
+    <div class="callout info" role="note">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg>
+      <p><b>Prefer a direct download?</b> <a href="https://github.com/rishikeshvarma/LoopPaper/releases/latest/download/LoopPaper.exe">LoopPaper.exe</a> (3.3 MB) is the same app, built from the public source code. It isn't code-signed, so Windows may say "Windows protected your PC". Click <b>More info</b>, then <b>Run anyway</b>.</p>
     </div>
   </div>
 </section>
@@ -275,7 +284,7 @@
 <section id="releases">
   <div class="wrap">
     <h2>How releases are made</h2>
-    <p class="sub">A version on the Microsoft Store is on its way. It installs without the SmartScreen warning because Microsoft signs it.</p>
+    <p class="sub">The <a href="https://apps.microsoft.com/detail/9NGZT22ZS927">Microsoft Store version</a> is checked and signed by Microsoft. The GitHub download is the same app.</p>
     <div class="grid">
       <div class="card">
         <h3>Built in public</h3>
